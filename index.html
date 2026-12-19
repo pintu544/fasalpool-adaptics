@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FasalPool — छोटी फसल, साथ मिलकर मज़बूत</title>
+<meta name="description" content="FasalPool prototype: small farmers pool same-crop lots, compare buyer quotes by net price, and share transport. Seeded demo data, no payments, no price guarantees.">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌾</text></svg>">
+</head>
+<body>
+<header>
+  <div class="brand">🌾 FasalPool</div>
+  <p class="tag">छोटी फसल · साथ मिलकर मज़बूत · Small harvests negotiate like big ones</p>
+  <div class="demo-banner" role="note">DEMO PROTOTYPE — seeded demo data only. No real buyers, no payments, no price guarantees.</div>
+</header>
+
+<main>
+  <section id="step-entry" aria-labelledby="h-entry">
+    <h2 id="h-entry">1 · अपनी फसल बताइए <span>Add your lot</span></h2>
+    <p class="hint">Voice-note style, Hindi/Hinglish — type it like you would say it. The app drafts a lot card; <strong>you confirm it</strong> before anything is final.</p>
+    <label for="utterance">आपकी बात / Your words</label>
+    <textarea id="utterance" rows="2">Mere paas 8 quintal pyaaz hai, kal tak bechna hai, kam se kam 1800</textarea>
+    <div class="chips" aria-label="Examples">
+      <button type="button" class="chip" data-ex="5 quintal tamatar aaj ready hai">5 quintal tamatar aaj</button>
+      <button type="button" class="chip" data-ex="1200 kg aloo hai parso tak">1200 kg aloo parso</button>
+      <button type="button" class="chip" data-ex="kuch fasal hai bechna hai">Ambiguous example</button>
+    </div>
+    <button id="draft-btn" class="primary" type="button">कार्ड बनाइए · Draft my lot card</button>
+
+    <form id="lot-card" hidden>
+      <h3>आपका लॉट कार्ड <span>Check &amp; correct — nothing is final yet</span></h3>
+      <ul id="warnings" class="warnings" aria-live="polite"></ul>
+      <label>फसल / Crop
+        <select id="f-crop" required></select>
+      </label>
+      <label>मात्रा (क्विंटल) / Quantity (quintal)
+        <input id="f-qty" type="number" min="0.1" step="0.1" required>
+      </label>
+      <label>तैयार कब / Ready by
+        <input id="f-ready" type="date" required>
+      </label>
+      <label>कम से कम दाम ₹/क्विंटल (optional) / Minimum price
+        <input id="f-min" type="number" min="0" step="10" placeholder="e.g. 1800">
+      </label>
+      <label class="confirm"><input id="f-confirm" type="checkbox"> हाँ, यह सही है — मैं पुष्टि करता/करती हूँ। <span>Yes, this is correct.</span></label>
+      <button id="join-btn" class="primary" type="submit" disabled>पूल में शामिल हों · Join the pool</button>
+    </form>
+  </section>
+
+  <section id="step-pools" aria-labelledby="h-pools">
+    <h2 id="h-pools">2 · पूल बोर्ड <span>Pool board</span></h2>
+    <p class="hint" id="cluster"></p>
+    <div id="pools"></div>
+  </section>
+
+  <section id="step-prices" aria-labelledby="h-prices">
+    <h2 id="h-prices">3 · दाम तुलना <span>Compare by net, not headline price</span></h2>
+    <p class="hint">Net = buyer price − your transport share. The highest price can still pay you the least. <strong>All quotes are seeded demo data.</strong></p>
+    <div class="table-wrap"><table id="quotes">
+      <thead><tr><th>Buyer (demo)</th><th>Price ₹/q</th><th>Distance</th><th>Transport ₹/q</th><th>Net ₹/q</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </section>
+
+  <section id="step-offer" aria-labelledby="h-offer">
+    <h2 id="h-offer">4 · खरीदार का ऑफ़र <span>Buyer offer</span></h2>
+    <div id="offer-card"></div>
+    <ol id="timeline" class="timeline" aria-label="Sale status"></ol>
+    <div id="my-share" aria-live="polite"></div>
+  </section>
+
+  <footer>
+    <p>FasalPool — Adaptics Open Innovation Hackathon prototype. Seeded demo data, clearly labelled.
+    No payments are taken in this prototype and no price is guaranteed. Revenue idea (small fee per pooled lot) is a hypothesis to test, not a claim.</p>
+  </footer>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

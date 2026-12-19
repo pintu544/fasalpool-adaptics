@@ -1,0 +1,67 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { extractLot, poolTotals, sharePct, netQuotes, myEstimate, offerWarning, SEED } from "../logic.js";
+
+const today = new Date(2026, 11, 20);
+
+test("extraction: 10 seed utterances", () => {
+  const cases = [
+    ["Mere paas 8 quintal pyaaz hai, kal tak bechna hai", "onion", 8, 1],
+    ["5 quintal tamatar aaj ready hai", "tomato", 5, 0],
+    ["Mere paas 1200 kg aloo hai parso tak", "potato", 12, 2],
+    ["3 quintal mirchi kal", "chilli", 3, 1],
+    ["10 quintal gehun aaj", "wheat", 10, 0],
+    ["aath quintal pyaaz kal tak", "onion", 8, 1],
+    ["मेरे पास 6 क्विंटल प्याज़ है कल तक", "onion", 6, 1],
+    ["2.5 quintal tamatar parso", "tomato", 2.5, 2],
+    ["800 kg pyaaz aaj", "onion", 8, 0],
+    ["15 quintal aloo kal tak bechna hai", "potato", 15, 1],
+  ];
+  for (const [text, crop, qty, days] of cases) {
+    const r = extractLot(text, today);
+    assert.equal(r.cropId, crop, text);
+    assert.equal(r.qtyQuintal, qty, text);
+    assert.equal(r.readyInDays, days, text);
+  }
+});
+
+test("extraction: ambiguous input warns instead of guessing", () => {
+  const r = extractLot("kuch fasal hai bechna hai", today);
+  assert.equal(r.cropId, "");
+  assert.equal(r.qtyQuintal, null);
+  assert.ok(r.warnings.length >= 2);
+});
+
+test("extraction: minimum price", () => {
+  assert.equal(extractLot("8 quintal pyaaz kal, kam se kam 1800", today).minPrice, 1800);
+});
+
+test("pool totals and share", () => {
+  const pool = SEED.pools[0]; // 38/50
+  assert.deepEqual(poolTotals(pool), { totalQty: 38, farmers: 4, progressPct: 76 });
+  const joined = poolTotals(pool, { farmer: "You", qtyQuintal: 12 });
+  assert.equal(joined.totalQty, 50);
+  assert.equal(joined.progressPct, 100);
+  assert.equal(sharePct(12, 50), 24);
+  assert.equal(sharePct(5, 0), 0);
+});
+
+test("net quotes: highest price is not best net (demo trap)", () => {
+  const ranked = netQuotes(SEED.quotes, 40);
+  // Hand calc: A 1850-60=1790, B 1920-95=1825, C 1980-130=1850, D 2100-363=1737 (14500/40=362.5→363)
+  assert.equal(ranked[0].buyer.startsWith("Buyer C"), true);
+  assert.equal(ranked[0].netPerQuintal, 1850);
+  assert.equal(ranked.at(-1).buyer.startsWith("Buyer D"), true);
+  assert.equal(ranked.at(-1).netPerQuintal, 1737);
+});
+
+test("my estimate: transport split by quantity", () => {
+  // 12 of 50 quintal, ₹1920/q, vehicle ₹3800 → gross 23040, transport 912, net 22128
+  assert.deepEqual(myEstimate(12, 1920, 3800, 50), { gross: 23040, transportShare: 912, net: 22128, sharePct: 24 });
+});
+
+test("offer below minimum warns, above does not", () => {
+  assert.match(offerWarning({ pricePerQuintal: 1700 }, 1800), /below your minimum/);
+  assert.equal(offerWarning({ pricePerQuintal: 1920 }, 1800), "");
+  assert.equal(offerWarning({ pricePerQuintal: 1700 }, null), "");
+});
