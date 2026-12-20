@@ -9,7 +9,7 @@ Adaptics – Open Innovation Hackathon (Makers Need More / MnM) prototype — **
 
 ▶ **Live demo:** https://fasalpool-adaptics.vercel.app
 
-## 90-second demo
+## 60-second demo
 
 1. **Add your lot** — type it like a voice note: *"Mere paas 8 quintal pyaaz
    hai, kal tak bechna hai, kam se kam 1800"*. Rule-based extraction drafts a
@@ -39,10 +39,10 @@ Adaptics – Open Innovation Hackathon (Makers Need More / MnM) prototype — **
 ## Run / test
 
 Static site, no build step: open `index.html` via any static server
-(`npx serve .`). Core logic is pure and unit-tested:
+(`npm start` — zero-dependency Node server). Core logic is pure and unit-tested:
 
 ```bash
-node --test "tests/*.test.mjs"   # 13 tests: extraction, IST ready-by, Hindi/comma/Devanagari prices, pool/share, net ranking, pro-rata offer, solo-vs-pool
+node --test "tests/*.test.mjs"   # 21 tests: extraction incl. P1 silent-wrong-answer regressions (negative, multi-crop, mixed units, bare/per-kg price, kal past-tense, crop-aware offers), IST ready-by, Hindi/comma/Devanagari prices, pool/share, net ranking, pro-rata offer, solo-vs-pool
 ```
 
 ## Stack

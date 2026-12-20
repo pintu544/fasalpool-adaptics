@@ -9,7 +9,9 @@
 <meta property="og:description" content="Small farmers pool same-crop lots, compare buyer quotes by net price after transport, and share one vehicle. Adaptics prototype on labelled demo data.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://fasalpool-adaptics.vercel.app">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="https://fasalpool-adaptics.vercel.app/og.svg">
+<link rel="canonical" href="https://fasalpool-adaptics.vercel.app/">
 <link rel="stylesheet" href="styles.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌾</text></svg>">
 </head>
@@ -35,7 +37,7 @@
     <button id="draft-btn" class="primary" type="button">कार्ड बनाइए · Draft my lot card</button>
 
     <form id="lot-card" hidden>
-      <h3>आपका लॉट कार्ड <span>Check &amp; correct — nothing is final yet</span></h3>
+      <h3 tabindex="-1">आपका लॉट कार्ड <span>Check &amp; correct — nothing is final yet</span></h3>
       <ul id="warnings" class="warnings" aria-live="polite"></ul>
       <label>फसल / Crop
         <select id="f-crop" required></select>
@@ -49,13 +51,17 @@
       <label>कम से कम दाम ₹/क्विंटल (optional) / Minimum price
         <input id="f-min" type="number" min="0" step="any" placeholder="e.g. 1800">
       </label>
+      <label>गुणवत्ता / Grade (optional)
+        <select id="f-grade"><option value="">— नहीं बताया / not stated —</option><option>A — बढ़िया / good</option><option>B — सामान्य / average</option><option>C — मिला-जुला / mixed</option></select>
+      </label>
+      <p id="unsaved" class="warnings" hidden>⚠ बदलाव सहेजे नहीं गए — पूल बोर्ड पर पुराना लॉट दिख रहा है, फिर से शामिल हों। / Unsaved changes — pool board still shows your old lot until you re-join.</p>
       <label class="confirm"><input id="f-confirm" type="checkbox"> हाँ, यह सही है — मैं पुष्टि करता/करती हूँ। <span>Yes, this is correct.</span></label>
       <button id="join-btn" class="primary" type="submit" disabled>पूल में शामिल हों · Join the pool</button>
     </form>
   </section>
 
   <section id="step-pools" aria-labelledby="h-pools">
-    <h2 id="h-pools">2 · पूल बोर्ड <span>Pool board</span></h2>
+    <h2 id="h-pools" tabindex="-1">2 · पूल बोर्ड <span>Pool board</span></h2>
     <p class="hint" id="cluster"></p>
     <div id="pools"></div>
   </section>
@@ -63,8 +69,8 @@
   <section id="step-prices" aria-labelledby="h-prices">
     <h2 id="h-prices">3 · दाम तुलना <span>Compare by net, not headline price</span></h2>
     <p class="hint">Net = buyer price − your transport share. The highest price can still pay you the least. <strong>All quotes are seeded demo data.</strong></p>
-    <div class="table-wrap"><table id="quotes">
-      <thead><tr><th scope="col">Buyer (demo)</th><th scope="col">Price ₹/q</th><th scope="col" class="hide-m">Distance</th><th scope="col" class="hide-m">Transport ₹/q</th><th scope="col">Net ₹/q</th></tr></thead>
+    <div class="table-wrap"><table id="quotes"><caption>Seeded demo buyer quotes, ranked by net ₹/quintal after transport</caption>
+      <thead><tr><th scope="col">Buyer (demo)</th><th scope="col">Price ₹/q</th><th scope="col" class="hide-m">Distance</th><th scope="col">Transport ₹/q</th><th scope="col">Net ₹/q</th></tr></thead>
       <tbody></tbody>
     </table></div>
     <div id="solo-vs-pool" aria-live="polite"></div>

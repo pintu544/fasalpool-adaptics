@@ -91,3 +91,43 @@ test("solo vs pooled gain", () => {
 test("potato pool exists for example chip", () => {
   assert.ok(SEED.pools.some(p=>p.cropId==="potato"));
 });
+
+test("P1: negative quantity warns, not positive", () => {
+  const r = extractLot("-5 quintal pyaaz kal", today);
+  assert.equal(r.qtyQuintal, null); assert.ok(r.warnings.some(w=>/negative/.test(w)));
+});
+test("P1: multi-crop warns instead of dropping silently", () => {
+  const r = extractLot("8 quintal pyaaz aur 5 quintal tamatar kal", today);
+  assert.equal(r.cropId, "onion"); assert.ok(r.warnings.some(w=>/More than one crop/.test(w)));
+});
+test("P1: mixed units sum, not truncate", () => {
+  assert.equal(extractLot("8 quintal 50 kg pyaaz kal", today).qtyQuintal, 8.5);
+});
+test("P1: bare price warns; per-kg converts with warning", () => {
+  const bare = extractLot("8 quintal pyaaz kal 1800 rupaye", today);
+  assert.equal(bare.minPrice, null); assert.ok(bare.warnings.some(w=>/no clear minimum/.test(w)));
+  const perKg = extractLot("8 quintal pyaaz kal kam se kam 18 rupaye kilo", today);
+  assert.equal(perKg.minPrice, 1800); assert.ok(perKg.warnings.some(w=>/per|kg/.test(w)));
+});
+test("P1: kal past-tense warns, not tomorrow", () => {
+  const r = extractLot("8 quintal pyaaz kal becha tha", today);
+  assert.equal(r.readyInDays, null); assert.ok(r.warnings.some(w=>/yesterday/.test(w)));
+});
+test("P1: offer follows crop; chilli/wheat have none", () => {
+  assert.equal(SEED.offersByCrop.tomato.pricePerQuintal, 1020);
+  assert.equal(SEED.offersByCrop.potato.qtyQuintal, 45);
+  assert.equal(SEED.offersByCrop.chilli, undefined);
+  assert.equal(SEED.offersByCrop.wheat, undefined);
+  assert.ok(SEED.quotesByCrop.tomato[3].pricePerQuintal > SEED.quotesByCrop.tomato[0].pricePerQuintal);
+});
+test("P2: Devanagari number words, kg words, tonne, hundreds, explicit date", () => {
+  assert.equal(extractLot("आठ क्विंटल प्याज़ कल", today).qtyQuintal, 8);
+  assert.equal(extractLot("aath kilo pyaaz kal", today).qtyQuintal, 0.08);
+  assert.equal(extractLot("1 tonne pyaaz kal", today).qtyQuintal, 10);
+  assert.equal(extractLot("do sau kg aloo kal", today).qtyQuintal, 2);
+  assert.equal(extractLot("8 quintal pyaaz 25 December tak", today).readyBy, "2026-12-25");
+});
+test("P2: huge quantity sanity warning; bilingual warnings", () => {
+  const r = extractLot("100000 quintal pyaaz kal", today);
+  assert.ok(r.warnings.some(w=>/very large/.test(w) && /बहुत बड़ी/.test(w)));
+});

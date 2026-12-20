@@ -1,0 +1,3 @@
+import { createServer } from "node:http"; import { readFile } from "node:fs/promises"; import { extname, join } from "node:path";
+const types={".html":"text/html",".css":"text/css",".js":"text/javascript",".mjs":"text/javascript",".svg":"image/svg+xml"};
+createServer(async(req,res)=>{const f=req.url==="/"?"index.html":req.url.slice(1);try{const b=await readFile(join(process.cwd(),f));res.writeHead(200,{"content-type":types[extname(f)]||"application/octet-stream"});res.end(b)}catch{res.writeHead(404);res.end("not found")}}).listen(process.env.PORT||3000,()=>console.log("FasalPool http://localhost:"+(process.env.PORT||3000)));

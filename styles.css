@@ -52,3 +52,5 @@ footer{color:var(--muted);font-size:.95rem;text-align:center;padding:.5rem 1rem 
 .hero{background:#eef6f0;border-color:var(--green);font-size:1.05rem}
 .hero p{margin:0}
 @media(max-width:640px){table{min-width:0}.hide-m{display:none}th,td{padding:.6rem .35rem}.badge{display:inline-block;margin-top:.25rem}}
+
+caption{text-align:left;color:var(--muted);font-size:.92rem;padding:.4rem .2rem}
