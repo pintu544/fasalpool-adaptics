@@ -179,3 +179,14 @@ test("QA: server safePath rejects traversal/dotfiles, strips query", async () =>
   for (const ok of ["/index.html","/app.js","/logic.js","/styles.css","/og.svg"]) assert.ok(safePath(ok), ok);
   for (const no of ["/tests/logic.test.mjs","/server.mjs","/package.json","/README.md","/LICENSE","/.github/workflows/test.yml"]) assert.equal(safePath(no), null, no);
 });
+test("QA: Devanagari hundreds — \\b never fires before Devanagari", () => {
+  assert.equal(extractLot("दो सौ किलो आलू कल", today).qtyQuintal, 2);
+  assert.equal(extractLot("पाँच सौ किलो आलू कल", today).qtyQuintal, 5);
+  assert.equal(extractLot("दो सौ क्विंटल प्याज़ कल", today).qtyQuintal, 200);
+  assert.equal(extractLot("do sau kg aloo kal", today).qtyQuintal, 2); // Hinglish unchanged
+  // Same ASCII-\b class: Devanagari month, per-kg price, bare-price warning
+  assert.equal(extractLot("8 quintal pyaaz 25 दिसंबर तक", today).readyBy, "2026-12-25");
+  assert.equal(extractLot("8 क्विंटल प्याज़ कल कम से कम 18 रुपये किलो", today).minPrice, 1800);
+  const bare = extractLot("8 क्विंटल प्याज़ कल 1800 रुपये", today);
+  assert.equal(bare.minPrice, null); assert.ok(bare.warnings.some(w=>/no clear minimum/.test(w)));
+});

@@ -65,9 +65,10 @@ export function extractLot(text, today = new Date()) {
       }
     } else for (const m of qtyMatches) add(m.value);
     if (!seen) {
-      // Number words before quintal OR kg, incl. Hinglish hundreds ("do sau kg").
-      const hundred = t.match(new RegExp(`\\b(${Object.keys(NUM_WORDS).join("|")})\\s+(sau|सौ)\\s*(kg|kilo|किलो|quintal|qtl|क्विंटल)`));
-      if (hundred) { const base = NUM_WORDS[hundred[1]] * 100; add(/quintal|qtl|क्विंटल/.test(hundred[3]) ? base : base / 100); }
+      // Number words before quintal OR kg, incl. hundreds ("do sau kg",
+      // "दो सौ किलो"). No \b: JS \b is ASCII-only, never fires before Devanagari.
+      const hundred = t.match(new RegExp(`(^|\\s)(${Object.keys(NUM_WORDS).join("|")})\\s+(sau|सौ)\\s*(kg|kilo|किलो|quintal|qtl|क्विंटल)(?![a-z])`));
+      if (hundred) { const base = NUM_WORDS[hundred[2]] * 100; add(/quintal|qtl|क्विंटल/.test(hundred[4]) ? base : base / 100); }
       else {
         const word = Object.keys(NUM_WORDS).find((w) => new RegExp(`(^|\\s)${w}\\s+(quintal|qtl|क्विंटल|kg|kilo|किलो)(\\s|$)`).test(t));
         if (word) { const unit = t.match(new RegExp(`${word}\\s+(quintal|qtl|क्विंटल|kg|kilo|किलो)`))[1]; add(/kg|kilo|किलो/.test(unit) ? NUM_WORDS[word] / 100 : NUM_WORDS[word]); }
@@ -83,7 +84,7 @@ export function extractLot(text, today = new Date()) {
   // Ready-by. "kal" = yesterday AND tomorrow; past-tense markers warn, never guess.
   let readyInDays = null, readyBy = null;
   const pastKal = /(kal|कल)[^.]*\b(becha tha|bech diya|bika tha|sold)\b|बेचा था|बेच दिया/.test(t);
-  const dateMatch = t.match(new RegExp(`(\\d{1,2})\\s+(${Object.keys(MONTHS).join("|")})\\b`));
+  const dateMatch = t.match(new RegExp(`(\\d{1,2})\\s+(${Object.keys(MONTHS).join("|")})(?![a-z])`)); // (?![a-z]) not \b: Devanagari months
   if (dateMatch) {
     let d = new Date(today.getFullYear(), MONTHS[dateMatch[2]], parseInt(dateMatch[1], 10));
     if (d < new Date(today.getFullYear(), today.getMonth(), today.getDate())) d = new Date(today.getFullYear() + 1, MONTHS[dateMatch[2]], parseInt(dateMatch[1], 10));
@@ -99,8 +100,8 @@ export function extractLot(text, today = new Date()) {
 
   // Minimum price. Per-kg converts (×100) with a warning; bare price warns, never silently drops.
   let minPrice = null;
-  const perKg = t.match(/(?:kam se kam|कम से कम|minimum|min|₹|rs\.?)\s*(\d+(?:\.\d+)?)\s*(?:₹|rs\.?|rupaye|रुपये)?\s*(?:\/|per\s*)?(?:kg|kilo|किलो)\b/) ||
-    t.match(/(\d+(?:\.\d+)?)\s*(?:₹|rs\.?|rupaye|रुपये)\s*(?:\/|per\s*)?(?:kg|kilo|किलो)\b/);
+  const perKg = t.match(/(?:kam se kam|कम से कम|minimum|min|₹|rs\.?)\s*(\d+(?:\.\d+)?)\s*(?:₹|rs\.?|rupaye|रुपये)?\s*(?:\/|per\s*)?(?:kg|kilo|किलो)(?![a-z])/) ||
+    t.match(/(\d+(?:\.\d+)?)\s*(?:₹|rs\.?|rupaye|रुपये)\s*(?:\/|per\s*)?(?:kg|kilo|किलो)(?![a-z])/);
   const price = t.match(/(?:kam se kam|कम से कम|minimum|min|₹|rs\.?)\s*(\d{3,6})/) ||
     t.match(/(\d{3,6})\s*(?:₹|rs\.?)?\s*(?:\/|per\s*)?(?:quintal|qtl)?\s*(?:se kam nahi|minimum)/);
   if (perKg && parseFloat(perKg[1]) < 200) {
@@ -108,7 +109,7 @@ export function extractLot(text, today = new Date()) {
     warnings.push(warn(`दाम ₹${perKg[1]}/किलो समझा — कार्ड पर ₹${minPrice}/क्विंटल लिखा है, जाँच लीजिए`, `Price read as ₹${perKg[1]}/kg — written as ₹${minPrice}/quintal on the card, please check.`));
   } else if (price) minPrice = parseInt(price[1], 10);
   else {
-    const bare = t.match(/(\d{3,6})\s*(rupaye|रुपये|₹|rs\.?)\b/) || t.match(/(?:₹|rs\.?)\s*(\d{3,6})/);
+    const bare = t.match(/(\d{3,6})\s*(rupaye|रुपये|₹|rs\.?)(?![a-z])/) || t.match(/(?:₹|rs\.?)\s*(\d{3,6})/);
     if (bare) warnings.push(warn(`दाम ₹${bare[1]} दिखा पर 'कम से कम' साफ़ नहीं — न्यूनतम दाम कार्ड पर लिखिए`, `A price of ₹${bare[1]} was seen but no clear minimum — enter your minimum price on the card.`));
   }
 
