@@ -5,7 +5,9 @@ same-crop lots with neighbours into one buyer-ready quantity, compare buyer
 quotes by **net price after transport**, and share one vehicle with costs
 split by quantity.
 
-Adaptics – Open Innovation Hackathon (Makers Need More / MnM) prototype.
+Adaptics – Open Innovation Hackathon (Makers Need More / MnM) prototype — **Top 100, Round 2**.
+
+▶ **Live demo:** https://fasalpool-adaptics.vercel.app
 
 ## 90-second demo
 
@@ -19,7 +21,9 @@ Adaptics – Open Innovation Hackathon (Makers Need More / MnM) prototype.
 3. **Price compare** — seeded buyer quotes ranked by net ₹/quintal
    (price − transport share). The demo deliberately includes a highest-price
    quote that pays the worst net after a long trip.
-4. **Buyer offer** — accept/decline with confirmation, status timeline, and a
+4. **Alone vs pooled** — the same vehicle paid alone vs split by quantity:
+   pooling gain per quintal and on your lot, shown as a labelled estimate.
+5. **Buyer offer** — accept/decline with confirmation, status timeline, and a
    my-share estimate with transport split by quantity.
 
 ## Honesty labels
@@ -38,7 +42,7 @@ Static site, no build step: open `index.html` via any static server
 (`npx serve .`). Core logic is pure and unit-tested:
 
 ```bash
-node --test "tests/*.test.mjs"   # 7 tests: extraction ×10 seeds, pool/share math, net-quote ranking, estimate, offer warning
+node --test "tests/*.test.mjs"   # 13 tests: extraction, IST ready-by, Hindi/comma/Devanagari prices, pool/share, net ranking, pro-rata offer, solo-vs-pool
 ```
 
 ## Stack

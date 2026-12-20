@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FasalPool — छोटी फसल, साथ मिलकर मज़बूत</title>
 <meta name="description" content="FasalPool prototype: small farmers pool same-crop lots, compare buyer quotes by net price, and share transport. Seeded demo data, no payments, no price guarantees.">
+<meta property="og:title" content="FasalPool — small harvests negotiate like big ones">
+<meta property="og:description" content="Small farmers pool same-crop lots, compare buyer quotes by net price after transport, and share one vehicle. Adaptics prototype on labelled demo data.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://fasalpool-adaptics.vercel.app">
+<meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="styles.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌾</text></svg>">
 </head>
@@ -16,6 +21,7 @@
 </header>
 
 <main>
+  <section class="hero" aria-label="Why FasalPool"><p><strong>The highest price can pay a farmer the least</strong> — once transport is counted. FasalPool pools small lots, ranks buyers by net ₹/quintal, and splits one vehicle by quantity. Try the 60-second demo below 👇</p></section>
   <section id="step-entry" aria-labelledby="h-entry">
     <h2 id="h-entry">1 · अपनी फसल बताइए <span>Add your lot</span></h2>
     <p class="hint">Voice-note style, Hindi/Hinglish — type it like you would say it. The app drafts a lot card; <strong>you confirm it</strong> before anything is final.</p>
@@ -35,13 +41,13 @@
         <select id="f-crop" required></select>
       </label>
       <label>मात्रा (क्विंटल) / Quantity (quintal)
-        <input id="f-qty" type="number" min="0.1" step="0.1" required>
+        <input id="f-qty" type="number" min="0.1" step="any" required>
       </label>
       <label>तैयार कब / Ready by
         <input id="f-ready" type="date" required>
       </label>
       <label>कम से कम दाम ₹/क्विंटल (optional) / Minimum price
-        <input id="f-min" type="number" min="0" step="10" placeholder="e.g. 1800">
+        <input id="f-min" type="number" min="0" step="any" placeholder="e.g. 1800">
       </label>
       <label class="confirm"><input id="f-confirm" type="checkbox"> हाँ, यह सही है — मैं पुष्टि करता/करती हूँ। <span>Yes, this is correct.</span></label>
       <button id="join-btn" class="primary" type="submit" disabled>पूल में शामिल हों · Join the pool</button>
@@ -58,9 +64,10 @@
     <h2 id="h-prices">3 · दाम तुलना <span>Compare by net, not headline price</span></h2>
     <p class="hint">Net = buyer price − your transport share. The highest price can still pay you the least. <strong>All quotes are seeded demo data.</strong></p>
     <div class="table-wrap"><table id="quotes">
-      <thead><tr><th>Buyer (demo)</th><th>Price ₹/q</th><th>Distance</th><th>Transport ₹/q</th><th>Net ₹/q</th></tr></thead>
+      <thead><tr><th scope="col">Buyer (demo)</th><th scope="col">Price ₹/q</th><th scope="col" class="hide-m">Distance</th><th scope="col" class="hide-m">Transport ₹/q</th><th scope="col">Net ₹/q</th></tr></thead>
       <tbody></tbody>
     </table></div>
+    <div id="solo-vs-pool" aria-live="polite"></div>
   </section>
 
   <section id="step-offer" aria-labelledby="h-offer">

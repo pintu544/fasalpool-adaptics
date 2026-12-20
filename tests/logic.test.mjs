@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extractLot, poolTotals, sharePct, netQuotes, myEstimate, offerWarning, SEED } from "../logic.js";
+import { extractLot, poolTotals, sharePct, netQuotes, myEstimate, offerWarning, soloVsPool, SEED } from "../logic.js";
 
 const today = new Date(2026, 11, 20);
 
@@ -57,11 +57,37 @@ test("net quotes: highest price is not best net (demo trap)", () => {
 
 test("my estimate: transport split by quantity", () => {
   // 12 of 50 quintal, ₹1920/q, vehicle ₹3800 → gross 23040, transport 912, net 22128
-  assert.deepEqual(myEstimate(12, 1920, 3800, 50), { gross: 23040, transportShare: 912, net: 22128, sharePct: 24 });
+  assert.deepEqual(myEstimate(12, 1920, 3800, 50), { gross: 23040, transportShare: 912, net: 22128, sharePct: 24, soldQty: 12 });
 });
 
 test("offer below minimum warns, above does not", () => {
   assert.match(offerWarning({ pricePerQuintal: 1700 }, 1800), /below your minimum/);
   assert.equal(offerWarning({ pricePerQuintal: 1920 }, 1800), "");
   assert.equal(offerWarning({ pricePerQuintal: 1700 }, null), "");
+});
+
+test("readyBy is local calendar date, not UTC-shifted", () => {
+  assert.equal(extractLot("8 quintal pyaaz kal", today).readyBy, "2026-12-21");
+  assert.equal(extractLot("8 quintal pyaaz aaj", today).readyBy, "2026-12-20");
+});
+test("minimum price: Hindi, comma, Devanagari digits, qty not captured", () => {
+  assert.equal(extractLot("8 quintal pyaaz kal, कम से कम 1800", today).minPrice, 1800);
+  assert.equal(extractLot("8 quintal pyaaz kal, kam se kam 1,800", today).minPrice, 1800);
+  assert.equal(extractLot("८ क्विंटल प्याज़ कल, कम से कम १८००", today).minPrice, 1800);
+  assert.equal(extractLot("100 quintal pyaaz kal minimum 1800", today).minPrice, 1800);
+});
+test("pro-rata offer: only offer quantity sells", () => {
+  const e = myEstimate(8, 1920, 3800, 46, 40);
+  assert.equal(e.soldQty, 6.96);
+  assert.ok(e.net < myEstimate(8, 1920, 3800, 46).net);
+});
+test("net minimum warning uses net after transport", () => {
+  assert.match(offerWarning({ pricePerQuintal: 1920, netPerQuintal: 1837 }, 1900), /below your minimum/);
+});
+test("solo vs pooled gain", () => {
+  const c = soloVsPool(8, SEED.quotes[1], 46);
+  assert.equal(c.aloneNet, 1445); assert.equal(c.pooledNet, 1837); assert.ok(c.gainTotal > 3000);
+});
+test("potato pool exists for example chip", () => {
+  assert.ok(SEED.pools.some(p=>p.cropId==="potato"));
 });

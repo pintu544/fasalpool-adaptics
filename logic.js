@@ -9,9 +9,11 @@ export const CROPS = [
 
 const NUM_WORDS = { ek: 1, do: 2, teen: 3, char: 4, paanch: 5, panch: 5, chhe: 6, saat: 7, aath: 8, nau: 9, das: 10, gyarah: 11, barah: 12, pandrah: 15, bees: 20 };
 
+const DEV_DIGITS = { "०":0,"१":1,"२":2,"३":3,"४":4,"५":5,"६":6,"७":7,"८":8,"९":9 };
 export function extractLot(text, today = new Date()) {
   const raw = String(text || "").trim();
-  const t = " " + raw.toLowerCase() + " ";
+  const normalized = raw.replace(/[०-९]/g, (d) => DEV_DIGITS[d]).replace(/(\d),(\d)/g, "$1$2");
+  const t = " " + normalized.toLowerCase() + " ";
   const warnings = [];
   const crop = CROPS.find((c) => c.aliases.some((a) => t.includes(a))) || null;
   if (!crop) warnings.push("Crop not recognised — please pick it on the card.");
@@ -33,11 +35,12 @@ export function extractLot(text, today = new Date()) {
   else if (/\b(kal|tomorrow)\b|कल/.test(t)) readyInDays = 1;
   else if (/\bparso\b|परसों/.test(t)) readyInDays = 2;
   if (readyInDays == null) warnings.push("Ready-by day not found — pick it on the card.");
-  const readyBy = readyInDays == null ? null : new Date(today.getFullYear(), today.getMonth(), today.getDate() + readyInDays).toISOString().slice(0, 10);
+  const readyDate = readyInDays == null ? null : new Date(today.getFullYear(), today.getMonth(), today.getDate() + readyInDays);
+  const readyBy = readyDate == null ? null : `${readyDate.getFullYear()}-${String(readyDate.getMonth()+1).padStart(2,"0")}-${String(readyDate.getDate()).padStart(2,"0")}`;
 
   let minPrice = null;
-  const price = t.match(/(?:₹|rs\.?|rupee[s]?)?\s*(\d{3,6})\s*(?:\/|per\s*)?(?:quintal|qtl)?\s*(?:se kam nahi|minimum|min|kam se kam)/) ||
-    t.match(/(?:kam se kam|minimum|min|₹|rs\.?)\s*(\d{3,6})/);
+  const price = t.match(/(?:kam se kam|कम से कम|minimum|min|₹|rs\.?)\s*(\d{3,6})/) ||
+    t.match(/(\d{3,6})\s*(?:₹|rs\.?)?\s*(?:\/|per\s*)?(?:quintal|qtl)?\s*(?:se kam nahi|minimum)/);
   if (price) minPrice = parseInt(price[1], 10);
 
   return { cropId: crop?.id || "", qtyQuintal, readyBy, readyInDays, minPrice, warnings, sourceText: raw };
@@ -64,15 +67,23 @@ export function netQuotes(quotes, totalQty) {
     .sort((a, b) => b.netPerQuintal - a.netPerQuintal);
 }
 
-export function myEstimate(myQty, acceptedPricePerQuintal, vehicleCost, totalQty) {
-  const transportShare = totalQty > 0 ? Math.round((vehicleCost * myQty) / totalQty) : 0;
-  const gross = Math.round(myQty * acceptedPricePerQuintal);
-  return { gross, transportShare, net: gross - transportShare, sharePct: sharePct(myQty, totalQty) };
+export function myEstimate(myQty, acceptedPricePerQuintal, vehicleCost, totalQty, offerQty = null) {
+  const soldQty = offerQty && totalQty > offerQty ? Math.round((myQty * offerQty / totalQty) * 100) / 100 : myQty;
+  const transportShare = totalQty > 0 ? Math.round((vehicleCost * soldQty) / totalQty) : 0;
+  const gross = Math.round(soldQty * acceptedPricePerQuintal);
+  return { gross, transportShare, net: gross - transportShare, sharePct: sharePct(myQty, totalQty), soldQty };
+}
+export function soloVsPool(myQty, quote, totalQty) {
+  if (!myQty || !totalQty) return null;
+  const aloneNet = quote.pricePerQuintal - Math.round(quote.vehicleCost / myQty);
+  const pooledNet = quote.pricePerQuintal - Math.round(quote.vehicleCost / totalQty);
+  return { aloneNet, pooledNet, gainPerQuintal: pooledNet - aloneNet, gainTotal: (pooledNet - aloneNet) * myQty };
 }
 
 export function offerWarning(offer, minPrice) {
-  if (minPrice && offer.pricePerQuintal < minPrice)
-    return `Offer ₹${offer.pricePerQuintal}/quintal is below your minimum ₹${minPrice}. You can still accept — it is your choice.`;
+  const net = offer.netPerQuintal ?? offer.pricePerQuintal;
+  if (minPrice && net < minPrice)
+    return `Offer nets ₹${net}/quintal after transport, below your minimum ₹${minPrice}. You can still accept — it is your choice.`;
   return "";
 }
 
@@ -84,6 +95,13 @@ export const SEED = {
       lots: [
         { farmer: "Ramesh (demo)", qtyQuintal: 12 }, { farmer: "Sunita (demo)", qtyQuintal: 8 },
         { farmer: "Anil (demo)", qtyQuintal: 10 }, { farmer: "Geeta (demo)", qtyQuintal: 8 },
+      ],
+    },
+    {
+      id: "pool-potato-1", cropId: "potato", targetQty: 60, readyBy: "Day after tomorrow", status: "forming",
+      lots: [
+        { farmer: "Suresh (demo)", qtyQuintal: 18 }, { farmer: "Meena (demo)", qtyQuintal: 14 },
+        { farmer: "Arun (demo)", qtyQuintal: 16 },
       ],
     },
     {
