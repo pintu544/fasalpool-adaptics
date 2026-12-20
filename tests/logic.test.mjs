@@ -141,6 +141,16 @@ test("QA: multi-crop quantity is first crop only, never summed", () => {
   assert.equal(extractLot("8 quintal 50 kg pyaaz aur 5 quintal tamatar kal", today).qtyQuintal, 8.5);
   assert.equal(extractLot("5 quintal onion and 2 quintal tomato today", today).qtyQuintal, 5);
 });
+test("QA: multi-crop crop is earliest in text, paired with its quantity", () => {
+  const rev = extractLot("5 quintal tamatar aur 8 quintal pyaaz kal", today);
+  assert.equal(rev.cropId, "tomato"); assert.equal(rev.qtyQuintal, 5);
+  assert.ok(rev.warnings.some(w=>/More than one crop found \(Tomato, Onion\)/.test(w)));
+  const fwd = extractLot("8 quintal pyaaz aur 5 quintal tamatar kal", today);
+  assert.equal(fwd.cropId, "onion"); assert.equal(fwd.qtyQuintal, 8);
+  // Devanagari order too
+  const dev = extractLot("५ क्विंटल टमाटर और ८ क्विंटल प्याज़ कल", today);
+  assert.equal(dev.cropId, "tomato"); assert.equal(dev.qtyQuintal, 5);
+});
 test("QA: tiny quantity warns bilingually", () => {
   const r = extractLot("500 gram mirchi kal", today);
   assert.equal(r.qtyQuintal, 0.005);
@@ -165,4 +175,7 @@ test("QA: server safePath rejects traversal/dotfiles, strips query", async () =>
   assert.equal(safePath("/%2e%2e/logic.js"), null);
   assert.ok(safePath("/app.js?v=1").endsWith("app.js"));
   assert.ok(safePath("/").endsWith("index.html"));
+  // Allowlist: only the five public demo files
+  for (const ok of ["/index.html","/app.js","/logic.js","/styles.css","/og.svg"]) assert.ok(safePath(ok), ok);
+  for (const no of ["/tests/logic.test.mjs","/server.mjs","/package.json","/README.md","/LICENSE","/.github/workflows/test.yml"]) assert.equal(safePath(no), null, no);
 });

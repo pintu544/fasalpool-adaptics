@@ -22,8 +22,20 @@ export function extractLot(text, today = new Date()) {
   const t = " " + normalized.toLowerCase() + " ";
   const warnings = [];
 
-  const aliasHit = (a) => /^[a-z ]+$/.test(a) ? new RegExp(`(^|[^a-z])${a}([^a-z]|$)`).test(t) : t.includes(a);
-  const foundCrops = CROPS.filter((c) => c.aliases.some(aliasHit));
+  // Earliest alias position in the text, not CROPS array order — otherwise
+  // "5 quintal tamatar aur 8 quintal pyaaz" pairs onion with tomato's 5.
+  const aliasIndex = (a) => {
+    if (/^[a-z ]+$/.test(a)) {
+      const m = t.match(new RegExp(`(^|[^a-z])(${a})([^a-z]|$)`));
+      return m ? m.index + m[1].length : -1;
+    }
+    return t.indexOf(a);
+  };
+  const foundCrops = CROPS
+    .map((c) => ({ crop: c, at: Math.min(...c.aliases.map(aliasIndex).filter((i) => i >= 0), Infinity) }))
+    .filter((x) => x.at !== Infinity)
+    .sort((a, b) => a.at - b.at)
+    .map((x) => x.crop);
   const crop = foundCrops[0] || null;
   if (!crop) warnings.push(warn("फसल समझ नहीं आई — कार्ड पर चुनिए", "Crop not recognised — please pick it on the card."));
   if (foundCrops.length > 1) warnings.push(warn(`एक से ज़्यादा फसल मिली (${foundCrops.map(c=>c.en).join(", ")}) — सिर्फ़ पहली ली है, बाकी अलग से जोड़िए`, `More than one crop found (${foundCrops.map(c=>c.en).join(", ")}) — only the first was taken; add the rest separately.`));

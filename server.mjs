@@ -1,5 +1,5 @@
-// Zero-dependency local dev server. Serves only non-dotfiles inside this
-// project directory: query strings stripped, traversal/dotfiles rejected.
+// Zero-dependency local dev server. Allowlist only: the five public demo
+// files. Query strings stripped; traversal/dotfiles/tests/etc. rejected.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, resolve, sep, dirname } from "node:path";
@@ -19,7 +19,9 @@ export function safePath(urlPath, root = ROOT) {
   if (pathname === "/") pathname = "/index.html";
   const segments = pathname.split("/").filter(Boolean);
   if (segments.some((seg) => seg.startsWith("."))) return null; // .git, dotfiles, ..
-  const file = resolve(root, ...segments);
+  const ALLOWLIST = new Set(["index.html", "app.js", "logic.js", "styles.css", "og.svg"]);
+  if (segments.length !== 1 || !ALLOWLIST.has(segments[0])) return null;
+  const file = resolve(root, segments[0]);
   if (file !== root && !file.startsWith(root + sep)) return null;
   return file;
 }
