@@ -1,4 +1,4 @@
-import { CROPS, SEED, extractLot, poolTotals, sharePct, netQuotes, myEstimate, offerWarning, soloVsPool } from "./logic.js";
+import { CROPS, SEED, extractLot, poolTotals, sharePct, netQuotes, myEstimate, offerWarning, soloVsPool, pickupWarning } from "./logic.js";
 
 const $ = (s) => document.querySelector(s);
 const cropName = (id) => { const c = CROPS.find((x) => x.id === id); return c ? `${c.hi} · ${c.en}` : id; };
@@ -38,7 +38,7 @@ $("#lot-card").addEventListener("submit", (e) => {
   const qty = parseFloat($("#f-qty").value);
   if (qty > 1000 && !confirm(`मात्रा ${qty} क्विंटल बहुत बड़ी है / ${qty} quintal is very large. Continue?`)) return;
   myLot = { cropId: $("#f-crop").value, qtyQuintal: qty, grade: $("#f-grade").value, readyBy: $("#f-ready").value,
-    minPrice: $("#f-min").value ? parseInt($("#f-min").value, 10) : null };
+    minPrice: $("#f-min").value ? parseFloat($("#f-min").value) : null };
   offerState = "pending"; $("#unsaved").hidden = true; persist();
   renderPools(); renderQuotes(); renderOffer();
   $("#step-pools").scrollIntoView({ behavior: "smooth" });
@@ -46,7 +46,7 @@ $("#lot-card").addEventListener("submit", (e) => {
 });
 
 function myPool() { return myLot ? SEED.pools.find((p) => p.cropId === myLot.cropId) || null : SEED.pools[0]; }
-function quotesFor() { return (myLot && SEED.quotesByCrop[myLot.cropId]) || SEED.quotes; }
+function quotesFor() { return myLot ? SEED.quotesByCrop[myLot.cropId] || null : SEED.quotes; }
 function offerFor() { return myLot ? SEED.offersByCrop[myLot.cropId] || null : SEED.offer; }
 
 function renderPools() {
@@ -64,6 +64,12 @@ function renderPools() {
 }
 
 function renderQuotes() {
+  if (myLot && (!myPool() || !quotesFor())) {
+    // No matching pool: never borrow another crop's quotes/savings.
+    $("#quotes caption").textContent = `No matching pool or offers yet for ${cropName(myLot.cropId)} (demo)`;
+    $("#quotes tbody").innerHTML = `<tr><td colspan="5"><strong>इस फसल के लिए अभी कोई पूल या ऑफ़र नहीं / No matching pool or offers yet for ${cropName(myLot.cropId)}.</strong> Your lot starts a new pool — quotes appear when a matching pool forms. (demo)</td></tr>`;
+    $("#solo-vs-pool").innerHTML = ""; return;
+  }
   const pool = myPool() || SEED.pools[0];
   const total = poolTotals(pool, myLot && pool.cropId === myLot.cropId ? { qtyQuintal: myLot.qtyQuintal } : null).totalQty;
   const quotes = quotesFor();
@@ -80,7 +86,7 @@ function renderQuotes() {
 }
 
 function renderOffer() {
-  const o = offerFor();
+  const o = myLot && !myPool() ? null : offerFor();
   if (!o) {
     $("#offer-card").innerHTML = `<div class="offer"><p><strong>इस फसल के लिए अभी कोई ऑफ़र नहीं / No buyer offer yet for ${cropName(myLot.cropId)}.</strong> The pool stays open; offers for other crops are not shown as yours. (demo)</p></div>`;
     $("#timeline").innerHTML = `<li>○ Offer received — waiting</li>`;
@@ -89,15 +95,19 @@ function renderOffer() {
   const poolForOffer = myPool() || SEED.pools[0];
   const totalForOffer = poolTotals(poolForOffer, myLot && poolForOffer.cropId===myLot.cropId ? {qtyQuintal:myLot.qtyQuintal} : null).totalQty;
   const offerQuote = quotesFor().find(q=>q.buyer===o.buyer);
-  const offerNet = o.pricePerQuintal - Math.round((offerQuote?.vehicleCost||3800)/totalForOffer);
+  const shippedQty = Math.min(o.qtyQuintal, totalForOffer);
+  const offerNet = o.pricePerQuintal - Math.round((offerQuote?.vehicleCost||3800)/shippedQty);
+  const pickupWarn = myLot ? pickupWarning(myLot.readyBy, o.pickupInDays) : "";
   const warn = offerWarning({...o, netPerQuintal: offerNet}, myLot?.minPrice);
   $("#offer-card").innerHTML = `<div class="offer">
     <p class="meta">${o.buyer} · ${myLot ? cropName(myLot.cropId) + " pool" : "onion pool"} · pickup ${o.pickup}</p>
     <p class="price">${inr(o.pricePerQuintal)} / quintal</p>
-    <p>For ${o.qtyQuintal} quintal from the pool. Net after transport ≈ ${inr(offerNet)}/quintal. Demo offer — no payment happens in this prototype.</p>
+    <p>For ${o.qtyQuintal} quintal from the pool. Net after transport ≈ ${inr(offerNet)}/quintal (vehicle cost split over the ${shippedQty} quintal that actually ships). Demo offer — no payment happens in this prototype.</p>
+    <p class="meta">Why ${o.buyer.split(" —")[0]} here when the table may rank another buyer higher? The table compares quotes; this is the firm demo offer with a set quantity and pickup. A higher-net quote is not yet a firm offer.</p>
+    ${pickupWarn ? `<p class="warnings" style="list-style:none">${pickupWarn}</p>` : ""}
     ${warn ? `<p class="warnings" style="list-style:none">${warn}</p>` : ""}
     ${offerState === "pending" ? `<div class="row">
-      <button class="primary" id="accept-btn" type="button">स्वीकार करें · Accept offer</button>
+      <button class="primary" id="accept-btn" type="button" ${pickupWarn ? "disabled" : ""}>स्वीकार करें · Accept offer</button>
       <button class="secondary" id="decline-btn" type="button">मना करें · Decline</button></div>`
     : `<p><strong>${offerState === "accepted" ? "✅ Offer accepted (demo)." : "Offer declined — the pool stays open for other buyers (demo)."}</strong></p>
        <button class="secondary" id="undo-btn" type="button">↩ Undo / वापस लें</button>`}
@@ -118,8 +128,8 @@ function renderOffer() {
     const est = myEstimate(myLot.qtyQuintal, o.pricePerQuintal, offerQuote?.vehicleCost||3800, totalForOffer, o.qtyQuintal);
     $("#my-share").innerHTML = `<div class="share"><h3>मेरा हिस्सा · My share (estimate, demo data)</h3>
       <p>Your ${myLot.qtyQuintal} quintal = <strong>${est.sharePct}%</strong> of the pool. This offer covers ${o.qtyQuintal} quintal, so about <strong>${est.soldQty} quintal</strong> of yours sells pro-rata.<br>
-      Gross at accepted price: <strong>${inr(est.gross)}</strong> · transport share (by quantity): <strong>−${inr(est.transportShare)}</strong><br>
-      Estimated net to you: <strong>${inr(est.net)}</strong>. Estimate only — not a price guarantee.</p></div>`;
+      <strong>${est.soldQty} quintal sold → gross ${inr(est.gross)} − transport ${inr(est.transportShare)} → take-home estimate ${inr(est.net)}</strong>.<br>
+      Transport is split over the ${est.shippedQty} quintal that ships. Estimate only — not a price guarantee.</p></div>`;
   } else $("#my-share").innerHTML = "";
 }
 

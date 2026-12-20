@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extractLot, poolTotals, sharePct, netQuotes, myEstimate, offerWarning, soloVsPool, SEED } from "../logic.js";
+import { extractLot, poolTotals, sharePct, netQuotes, myEstimate, offerWarning, soloVsPool, pickupWarning, SEED } from "../logic.js";
 
 const today = new Date(2026, 11, 20);
 
@@ -57,7 +57,7 @@ test("net quotes: highest price is not best net (demo trap)", () => {
 
 test("my estimate: transport split by quantity", () => {
   // 12 of 50 quintal, ₹1920/q, vehicle ₹3800 → gross 23040, transport 912, net 22128
-  assert.deepEqual(myEstimate(12, 1920, 3800, 50), { gross: 23040, transportShare: 912, net: 22128, sharePct: 24, soldQty: 12 });
+  assert.deepEqual(myEstimate(12, 1920, 3800, 50), { gross: 23040, transportShare: 912, net: 22128, sharePct: 24, soldQty: 12, shippedQty: 50 });
 });
 
 test("offer below minimum warns, above does not", () => {
@@ -134,4 +134,35 @@ test("P2: huge quantity sanity warning; bilingual warnings", () => {
 test("alias boundaries: 'value' is not aloo", () => {
   assert.equal(extractLot("value wala 8 quintal kal", today).cropId, "");
   assert.equal(extractLot("8 quintal aloo kal", today).cropId, "potato");
+});
+
+test("QA: multi-crop quantity is first crop only, never summed", () => {
+  assert.equal(extractLot("8 quintal pyaaz aur 5 quintal tamatar kal", today).qtyQuintal, 8);
+  assert.equal(extractLot("8 quintal 50 kg pyaaz aur 5 quintal tamatar kal", today).qtyQuintal, 8.5);
+  assert.equal(extractLot("5 quintal onion and 2 quintal tomato today", today).qtyQuintal, 5);
+});
+test("QA: tiny quantity warns bilingually", () => {
+  const r = extractLot("500 gram mirchi kal", today);
+  assert.equal(r.qtyQuintal, 0.005);
+  assert.ok(r.warnings.some(w=>/very small/.test(w) && /बहुत छोटी/.test(w)));
+});
+test("QA: partial pickup transport divides by shipped qty; shares sum to vehicle cost", () => {
+  const e = myEstimate(8, 1920, 3800, 46, 40);
+  assert.equal(e.soldQty, 6.96); assert.equal(e.transportShare, 661); assert.equal(e.shippedQty, 40);
+  const lots = [12, 8, 10, 8, 8]; // pool 46 incl. mine
+  const sum = lots.reduce((acc, q) => acc + myEstimate(q, 1920, 3800, 46, 40).transportShare, 0);
+  assert.ok(Math.abs(sum - 3800) <= lots.length, `shares sum ${sum}`);
+});
+test("QA: pickup earlier than ready-by warns", () => {
+  assert.match(pickupWarning("2026-12-25", 1, today), /cannot collect/);
+  assert.equal(pickupWarning("2026-12-21", 1, today), "");
+  assert.equal(pickupWarning("2026-12-20", 0, today), "");
+});
+test("QA: server safePath rejects traversal/dotfiles, strips query", async () => {
+  const { safePath } = await import("../server.mjs");
+  assert.equal(safePath("/.git/config"), null);
+  assert.equal(safePath("/../logic.js"), null);
+  assert.equal(safePath("/%2e%2e/logic.js"), null);
+  assert.ok(safePath("/app.js?v=1").endsWith("app.js"));
+  assert.ok(safePath("/").endsWith("index.html"));
 });

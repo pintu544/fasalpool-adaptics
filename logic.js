@@ -35,10 +35,23 @@ export function extractLot(text, today = new Date()) {
   else {
     let total = 0, seen = false;
     const add = (v) => { total += v; seen = true; };
-    for (const m of t.matchAll(/(\d+(?:\.\d+)?)\s*(quintal|qtl|क्विंटल)/g)) add(parseFloat(m[1]));
-    for (const m of t.matchAll(/(\d+(?:\.\d+)?)\s*(tonne|ton|टन)/g)) add(parseFloat(m[1]) * 10);
-    for (const m of t.matchAll(/(\d+(?:\.\d+)?)\s*(kg|kilo|किलो)/g)) add(parseFloat(m[1]) / 100);
-    for (const m of t.matchAll(/(\d+(?:\.\d+)?)\s*(gram|gm|ग्राम)/g)) add(parseFloat(m[1]) / 100000);
+    const qtyMatches = [];
+    const collect = (re, factor) => { for (const m of t.matchAll(re)) qtyMatches.push({ index: m.index, end: m.index + m[0].length, value: parseFloat(m[1]) * factor }); };
+    collect(/(\d+(?:\.\d+)?)\s*(quintal|qtl|क्विंटल)/g, 1);
+    collect(/(\d+(?:\.\d+)?)\s*(tonne|ton|टन)/g, 10);
+    collect(/(\d+(?:\.\d+)?)\s*(kg|kilo|किलो)/g, 1/100);
+    collect(/(\d+(?:\.\d+)?)\s*(gram|gm|ग्राम)/g, 1/100000);
+    qtyMatches.sort((a,b)=>a.index-b.index);
+    if (foundCrops.length > 1 && qtyMatches.length) {
+      // Only the first crop's quantity: first amount plus an immediately
+      // adjacent mixed unit ("8 quintal 50 kg pyaaz aur 5 quintal tamatar"
+      // = 8.5, never 13). A gap naming a crop / "aur" ends the first lot.
+      add(qtyMatches[0].value);
+      for (let i=1;i<qtyMatches.length;i++) {
+        const gap = t.slice(qtyMatches[i-1].end, qtyMatches[i].index);
+        if (/^\s*$/.test(gap)) add(qtyMatches[i].value); else break;
+      }
+    } else for (const m of qtyMatches) add(m.value);
     if (!seen) {
       // Number words before quintal OR kg, incl. Hinglish hundreds ("do sau kg").
       const hundred = t.match(new RegExp(`\\b(${Object.keys(NUM_WORDS).join("|")})\\s+(sau|सौ)\\s*(kg|kilo|किलो|quintal|qtl|क्विंटल)`));
@@ -52,6 +65,7 @@ export function extractLot(text, today = new Date()) {
   }
   if (qtyQuintal == null && !negative) warnings.push(warn("मात्रा नहीं मिली — कार्ड पर क्विंटल जोड़िए", "Quantity not found — add quintals on the card."));
   if (qtyQuintal != null && qtyQuintal <= 0) { warnings.push(warn("मात्रा शून्य से ज़्यादा होनी चाहिए", "Quantity must be more than zero.")); qtyQuintal = null; }
+  if (qtyQuintal != null && qtyQuintal < 0.1) warnings.push(warn(`मात्रा बहुत छोटी लगी (${qtyQuintal} क्विंटल) — जाँच लीजिए, पूल के लिए आमतौर पर ज़्यादा चाहिए`, `Quantity looks very small (${qtyQuintal} quintal) — please check it; pooling usually needs more.`));
   if (qtyQuintal != null && qtyQuintal > 1000) warnings.push(warn(`मात्रा बहुत बड़ी लगी (${qtyQuintal} क्विंटल) — जाँच लीजिए`, `Quantity looks very large (${qtyQuintal} quintal) — please check it.`));
 
   // Ready-by. "kal" = yesterday AND tomorrow; past-tense markers warn, never guess.
@@ -110,9 +124,13 @@ export function myEstimate(myQty, acceptedPricePerQuintal, vehicleCost, totalQty
   const soldQty = offerQty && totalQty > offerQty ? Math.round((myQty * offerQty / totalQty) * 100) / 100 : myQty;
   // Per-farmer shares round independently; summed shares can differ from the
   // vehicle cost by a few rupees. Largest-remainder split before real money.
-  const transportShare = totalQty > 0 ? Math.round((vehicleCost * soldQty) / totalQty) : 0;
+  // Vehicle cost is for the shipment that actually moves: when the offer
+  // takes only part of the pool, divide by shipped (offer) quantity, not
+  // pool quantity — otherwise shares sum to only offer/pool of the cost.
+  const shippedQty = offerQty && totalQty > offerQty ? offerQty : totalQty;
+  const transportShare = shippedQty > 0 ? Math.round((vehicleCost * soldQty) / shippedQty) : 0;
   const gross = Math.round(soldQty * acceptedPricePerQuintal);
-  return { gross, transportShare, net: gross - transportShare, sharePct: sharePct(myQty, totalQty), soldQty };
+  return { gross, transportShare, net: gross - transportShare, sharePct: sharePct(myQty, totalQty), soldQty, shippedQty };
 }
 export function soloVsPool(myQty, quote, totalQty) {
   if (!myQty || !totalQty) return null;
@@ -127,6 +145,13 @@ export function offerWarning(offer, minPrice) {
   return "";
 }
 
+export function pickupWarning(readyBy, pickupInDays, today = new Date()) {
+  if (!readyBy || pickupInDays == null) return "";
+  const pickup = new Date(today.getFullYear(), today.getMonth(), today.getDate() + pickupInDays);
+  const ready = new Date(readyBy + "T00:00:00");
+  if (ready > pickup) return warn(`पिकअप ${fmtDate(pickup)} को है, पर आपकी फसल ${readyBy} को तैयार होगी — यह ऑफ़र समय पर नहीं उठ सकता`, `Pickup is ${fmtDate(pickup)} but your lot is ready ${readyBy} — this offer cannot collect it in time.`);
+  return "";
+}
 const quoteSet = (a,b,c,d) => [
   { buyer: "Buyer A — local aggregator (demo)", pricePerQuintal: a, distanceKm: 6, vehicleCost: 2400 },
   { buyer: "Buyer B — FPO collection (demo)", pricePerQuintal: b, distanceKm: 14, vehicleCost: 3800 },
@@ -148,10 +173,10 @@ export const SEED = {
   // Quotes/offers follow the crop — never show the onion offer for a tomato lot.
   quotesByCrop: { onion: quoteSet(1850,1920,1980,2100), tomato: quoteSet(950,1020,1080,1250), potato: quoteSet(1150,1220,1280,1450) },
   offersByCrop: {
-    onion: { buyer: "Buyer B — FPO collection (demo)", pricePerQuintal: 1920, qtyQuintal: 40, pickup: "Tomorrow, 7:00 AM (demo)" },
-    tomato: { buyer: "Buyer B — FPO collection (demo)", pricePerQuintal: 1020, qtyQuintal: 35, pickup: "Today, 5:00 PM (demo)" },
-    potato: { buyer: "Buyer B — FPO collection (demo)", pricePerQuintal: 1220, qtyQuintal: 45, pickup: "Day after tomorrow, 7:00 AM (demo)" },
+    onion: { buyer: "Buyer B — FPO collection (demo)", pricePerQuintal: 1920, qtyQuintal: 40, pickupInDays: 1, pickup: "Tomorrow, 7:00 AM (demo)" },
+    tomato: { buyer: "Buyer B — FPO collection (demo)", pricePerQuintal: 1020, qtyQuintal: 35, pickupInDays: 0, pickup: "Today, 5:00 PM (demo)" },
+    potato: { buyer: "Buyer B — FPO collection (demo)", pricePerQuintal: 1220, qtyQuintal: 45, pickupInDays: 2, pickup: "Day after tomorrow, 7:00 AM (demo)" },
     // chilli / wheat: no pool, no offer yet — UI must say so, not borrow onion's.
   },
-  offer: { buyer: "Buyer B — FPO collection (demo)", pricePerQuintal: 1920, qtyQuintal: 40, pickup: "Tomorrow, 7:00 AM (demo)" },
+  offer: { buyer: "Buyer B — FPO collection (demo)", pricePerQuintal: 1920, qtyQuintal: 40, pickupInDays: 1, pickup: "Tomorrow, 7:00 AM (demo)" },
 };
