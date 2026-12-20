@@ -131,3 +131,7 @@ test("P2: huge quantity sanity warning; bilingual warnings", () => {
   const r = extractLot("100000 quintal pyaaz kal", today);
   assert.ok(r.warnings.some(w=>/very large/.test(w) && /बहुत बड़ी/.test(w)));
 });
+test("alias boundaries: 'value' is not aloo", () => {
+  assert.equal(extractLot("value wala 8 quintal kal", today).cropId, "");
+  assert.equal(extractLot("8 quintal aloo kal", today).cropId, "potato");
+});

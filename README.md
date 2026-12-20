@@ -42,7 +42,7 @@ Static site, no build step: open `index.html` via any static server
 (`npm start` — zero-dependency Node server). Core logic is pure and unit-tested:
 
 ```bash
-node --test "tests/*.test.mjs"   # 21 tests: extraction incl. P1 silent-wrong-answer regressions (negative, multi-crop, mixed units, bare/per-kg price, kal past-tense, crop-aware offers), IST ready-by, Hindi/comma/Devanagari prices, pool/share, net ranking, pro-rata offer, solo-vs-pool
+node --test "tests/*.test.mjs"   # 22 tests: extraction incl. P1 silent-wrong-answer regressions (negative, multi-crop, mixed units, bare/per-kg price, kal past-tense, crop-aware offers), IST ready-by, Hindi/comma/Devanagari prices, pool/share, net ranking, pro-rata offer, solo-vs-pool
 ```
 
 ## Stack

@@ -22,7 +22,8 @@ export function extractLot(text, today = new Date()) {
   const t = " " + normalized.toLowerCase() + " ";
   const warnings = [];
 
-  const foundCrops = CROPS.filter((c) => c.aliases.some((a) => t.includes(a)));
+  const aliasHit = (a) => /^[a-z ]+$/.test(a) ? new RegExp(`(^|[^a-z])${a}([^a-z]|$)`).test(t) : t.includes(a);
+  const foundCrops = CROPS.filter((c) => c.aliases.some(aliasHit));
   const crop = foundCrops[0] || null;
   if (!crop) warnings.push(warn("फसल समझ नहीं आई — कार्ड पर चुनिए", "Crop not recognised — please pick it on the card."));
   if (foundCrops.length > 1) warnings.push(warn(`एक से ज़्यादा फसल मिली (${foundCrops.map(c=>c.en).join(", ")}) — सिर्फ़ पहली ली है, बाकी अलग से जोड़िए`, `More than one crop found (${foundCrops.map(c=>c.en).join(", ")}) — only the first was taken; add the rest separately.`));

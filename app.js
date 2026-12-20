@@ -37,7 +37,7 @@ $("#lot-card").addEventListener("submit", (e) => {
   if ($("#f-ready").value < todayStr()) { alert("तैयार होने की तारीख़ बीती हुई है / Ready-by date is in the past — please pick today or later."); return; }
   const qty = parseFloat($("#f-qty").value);
   if (qty > 1000 && !confirm(`मात्रा ${qty} क्विंटल बहुत बड़ी है / ${qty} quintal is very large. Continue?`)) return;
-  myLot = { cropId: $("#f-crop").value, qtyQuintal: qty, grade: $("#f-grade").value,
+  myLot = { cropId: $("#f-crop").value, qtyQuintal: qty, grade: $("#f-grade").value, readyBy: $("#f-ready").value,
     minPrice: $("#f-min").value ? parseInt($("#f-min").value, 10) : null };
   offerState = "pending"; $("#unsaved").hidden = true; persist();
   renderPools(); renderQuotes(); renderOffer();
@@ -123,5 +123,5 @@ function renderOffer() {
   } else $("#my-share").innerHTML = "";
 }
 
-if (myLot) { $("#lot-card").hidden = false; $("#f-crop").value = myLot.cropId; $("#f-qty").value = myLot.qtyQuintal; $("#f-min").value = myLot.minPrice ?? ""; $("#f-grade").value = myLot.grade || ""; }
+if (myLot) { $("#lot-card").hidden = false; $("#f-crop").value = myLot.cropId; $("#f-qty").value = myLot.qtyQuintal; $("#f-min").value = myLot.minPrice ?? ""; $("#f-grade").value = myLot.grade || ""; if (myLot.readyBy) $("#f-ready").value = myLot.readyBy; }
 renderPools(); renderQuotes(); renderOffer();
